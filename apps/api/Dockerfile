@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y \
     gnupg \
     procps \
     && corepack enable \
+    && corepack prepare pnpm@10.12.4 --activate \
     && rm -rf /var/lib/apt/lists/*
 
 FROM base AS build
@@ -25,11 +26,11 @@ COPY apps/api/package.json ./apps/api/
 COPY packages/ ./packages/
 
 # Install dependencies with postinstall (build native modules)
-RUN --mount=type=cache,id=pnpm-glibc,target=/pnpm/store pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 # Copy source code and build
 COPY . .
-RUN --mount=type=cache,id=pnpm-glibc,target=/pnpm/store pnpm run build:no-docs && pnpm prune --prod
+RUN pnpm run build:no-docs && pnpm prune --prod
 
 FROM base AS migration
 WORKDIR /usr/src/app
@@ -38,7 +39,7 @@ COPY pnpm-workspace.yaml package.json pnpm-lock.yaml turbo.json ./
 # Bring over full packages tree to satisfy workspace links for @anycrawl/db
 COPY --from=build /usr/src/app/packages ./packages
 # Install devDependencies for @anycrawl/db only (provides drizzle-kit)
-RUN --mount=type=cache,id=pnpm-glibc,target=/pnpm/store pnpm install --frozen-lockfile --filter=@anycrawl/db
+RUN pnpm install --frozen-lockfile --filter=@anycrawl/db
 
 FROM base AS api
 WORKDIR /usr/src/app
